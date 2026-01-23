@@ -7,8 +7,8 @@
                 font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
                 padding: 16px;
                 margin: 0;
-                width: 600px;
-                min-height: 300px;
+                width: 700px;
+                min-height: 400px;
             }
 
             h2 {
@@ -97,8 +97,8 @@
                 margin-bottom: 4px;
                 border-radius: 4px;
                 display: flex;
-                align-items: flex-start;
-                gap: 8px;
+                align-items: center;
+                gap: 10px;
                 transition: all 0.2s;
                 background: #f8f9fa;
                 border-left: 4px solid #dee2e6;
@@ -111,12 +111,14 @@
             }
 
             .tab-item input[type="checkbox"] {
-                margin-top: 3px;
+                margin: 0;
+                padding: 0;
                 cursor: pointer;
-                width: 14px;
-                height: 14px;
+                width: 12px;
+                height: 12px;
                 accent-color: #3498db;
                 opacity: 0.6;
+                flex: 0 0 12px;
             }
 
             .close-btn {
@@ -124,11 +126,10 @@
                 color: #95a5a6;
                 border: none;
                 border-radius: 4px;
-                padding: 4px 8px;
+                padding: 4px 6px;
                 font-size: 18px;
                 cursor: pointer;
-                margin-left: auto;
-                flex-shrink: 0;
+                flex: 0 0 auto;
                 line-height: 1;
                 transition: all 0.2s;
             }
@@ -165,6 +166,20 @@
             }
 
             .tab-content {
+                flex: 1 1 auto;
+                min-width: 0;
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }
+
+            .tab-favicon {
+                width: 16px;
+                height: 16px;
+                flex-shrink: 0;
+            }
+
+            .tab-info {
                 flex: 1;
                 min-width: 0;
             }
@@ -176,12 +191,25 @@
                 margin-bottom: 2px;
             }
 
+            .tab-content:hover .tab-title {
+                color: #3498db;
+                text-decoration: underline;
+            }
+
             .tab-url {
                 font-size: 11px;
-                color: #666;
+                color: #999;
+                opacity: 0.7;
                 white-space: nowrap;
                 overflow: hidden;
                 text-overflow: ellipsis;
+            }
+
+            .tab-reason {
+                font-size: 11px;
+                color: #3498db;
+                margin-top: 2px;
+                font-style: italic;
             }
 
             .tab-count {
