@@ -217,20 +217,56 @@
                 color: #666;
                 margin-bottom: 8px;
             }
+
+            #settingsScreen a {
+                color: #3498db;
+                text-decoration: none;
+            }
+
+            #settingsScreen a:hover {
+                text-decoration: underline;
+            }
+
+            #settingsBtn {
+                background: transparent;
+                color: #999;
+                padding: 4px 8px;
+                font-size: 16px;
+                transition: color 0.2s;
+            }
+
+            #settingsBtn:hover {
+                color: #3498db;
+                background: #f8f9fa;
+            }
         </style>
     </head>
     <body>
-        <h2>Close Tabs AI</h2>
-        <div class="input-container">
-            <input type="text" id="userQuery" placeholder="e.g., all news sites">
-            <button id="submit">Filter</button>
+        <div id="settingsScreen" style="display: none;">
+            <h2>Setup Required</h2>
+            <p style="margin-bottom: 12px; color: #666; font-size: 13px;">Enter your Gemini API key to get started. Get one at <a href="https://aistudio.google.com/apikey" target="_blank">Google AI Studio</a>.</p>
+            <div class="input-container">
+                <input type="password" id="apiKeyInput" placeholder="Enter Gemini API key">
+                <button id="saveApiKey">Save</button>
+            </div>
         </div>
-        <div class="spinner" id="spinner"></div>
-        <div class="tab-count" id="tabCount"></div>
-        <div class="actions" id="actions" style="display: none;">
-            <button class="close-all-btn" id="closeAllBtn">Close Selected Tabs</button>
+
+        <div id="mainScreen" style="display: none;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <h2 style="margin: 0;">Close Tabs AI</h2>
+                <button id="settingsBtn" title="Settings">⚙️</button>
+            </div>
+            <div class="input-container">
+                <input type="text" id="userQuery" placeholder="e.g., all news sites, everything except Gmail">
+                <button id="submit">Filter</button>
+            </div>
+            <div class="spinner" id="spinner"></div>
+            <div class="tab-count" id="tabCount"></div>
+            <div class="actions" id="actions" style="display: none;">
+                <button class="close-all-btn" id="closeAllBtn">Close Selected Tabs</button>
+            </div>
+            <div id="results"></div>
         </div>
-        <div id="results"></div>
         <script src="popup.js"></script>
     </body>
 </html>

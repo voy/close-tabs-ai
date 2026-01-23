@@ -1,11 +1,46 @@
-const API_KEY = "REDACTED_API_KEY";
-const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent?key=${API_KEY}`;
-
 let DEBUG_MODE = true; // Set to true to see why tabs were matched
 
+let API_KEY = "";
 let allTabs = [];
 let currentMatchedUrls = [];
 let currentMatchReasons = {}; // Store reasons for each matched URL
+
+// API Key management
+async function saveApiKey(key) {
+  return new Promise((resolve, reject) => {
+    if (!chrome?.storage?.local) {
+      reject(new Error("Chrome storage API not available"));
+      return;
+    }
+    chrome.storage.local.set({ geminiApiKey: key }, () => {
+      if (chrome.runtime.lastError) {
+        reject(chrome.runtime.lastError);
+      } else {
+        API_KEY = key;
+        resolve();
+      }
+    });
+  });
+}
+
+async function loadApiKey() {
+  return new Promise((resolve, reject) => {
+    if (!chrome?.storage?.local) {
+      console.error("Chrome storage API not available");
+      resolve(""); // Resolve with empty string instead of rejecting
+      return;
+    }
+    chrome.storage.local.get(['geminiApiKey'], (result) => {
+      if (chrome.runtime.lastError) {
+        console.error("Error loading API key:", chrome.runtime.lastError);
+        resolve("");
+      } else {
+        API_KEY = result.geminiApiKey || "";
+        resolve(API_KEY);
+      }
+    });
+  });
+}
 
 async function getAllTabs() {
   return new Promise((resolve) => {
@@ -70,9 +105,17 @@ function clearSearch() {
   currentMatchedUrls = [];
   currentMatchReasons = {};
   displayResults([], false);
+  // Restore filter button in tab order
+  document.getElementById("submit").tabIndex = 0;
 }
 
 async function filterTabs(userQuery, tabs) {
+  if (!API_KEY) {
+    throw new Error("API key not configured");
+  }
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent?key=${API_KEY}`;
+
   const debugInstructions = DEBUG_MODE
     ? `- Return a JSON array of objects with "url" and "reason" fields
 - The "reason" should be a brief (5-10 words) explanation of why this tab matched
@@ -89,6 +132,10 @@ ${debugInstructions}
 - If the user says "first", return only the FIRST matching tab in the list
 - If the user says "last", return only the LAST matching tab in the list
 - If the user says "all", return ALL matching tabs
+- INVERSE MODE: If the user says "except", "keep", "everything but", "all but", or similar phrases, return ALL tabs EXCEPT the ones mentioned
+  - Example: "close everything except Gmail" = return all tabs that are NOT Gmail
+  - Example: "keep only YouTube" = return all tabs that are NOT YouTube
+  - Example: "all but Twitter" = return all tabs that are NOT Twitter
 - Do not include markdown formatting, code blocks, or any other text
 
 User's request: "${userQuery}"
@@ -233,7 +280,19 @@ function displayResults(matchedUrls, showOnlyMatched = false) {
   updateCloseAllButton();
 }
 
-window.addEventListener("load", async () => {
+function showSettingsScreen() {
+  document.getElementById("mainScreen").style.display = "none";
+  document.getElementById("settingsScreen").style.display = "block";
+  document.getElementById("apiKeyInput").focus();
+}
+
+function showMainScreen() {
+  document.getElementById("settingsScreen").style.display = "none";
+  document.getElementById("mainScreen").style.display = "block";
+  document.getElementById("userQuery").focus();
+}
+
+async function initializeApp() {
   // Get all open tabs
   allTabs = await getAllTabs();
 
@@ -242,6 +301,61 @@ window.addEventListener("load", async () => {
 
   // Auto-focus input field
   document.getElementById("userQuery").focus();
+}
+
+window.addEventListener("load", async () => {
+  // Check if chrome.storage is available
+  if (!chrome?.storage?.local) {
+    console.error("Chrome storage API not available. Please reload the extension.");
+    document.body.innerHTML = `
+      <div style="padding: 16px;">
+        <h2>Error</h2>
+        <p>Chrome storage API is not available. Please:</p>
+        <ol>
+          <li>Go to <code>chrome://extensions</code></li>
+          <li>Find "Close Tabs AI"</li>
+          <li>Click the reload button</li>
+        </ol>
+      </div>
+    `;
+    return;
+  }
+
+  // Load API key
+  await loadApiKey();
+
+  // Show appropriate screen
+  if (!API_KEY) {
+    showSettingsScreen();
+  } else {
+    showMainScreen();
+    await initializeApp();
+  }
+
+  // Settings button handler
+  document.getElementById("settingsBtn").addEventListener("click", () => {
+    showSettingsScreen();
+    document.getElementById("apiKeyInput").value = API_KEY;
+  });
+
+  // Save API key button handler
+  document.getElementById("saveApiKey").addEventListener("click", async () => {
+    const key = document.getElementById("apiKeyInput").value.trim();
+    if (!key) {
+      alert("Please enter an API key");
+      return;
+    }
+    await saveApiKey(key);
+    showMainScreen();
+    await initializeApp();
+  });
+
+  // Allow Enter key to save API key
+  document.getElementById("apiKeyInput").addEventListener("keypress", (event) => {
+    if (event.key === "Enter") {
+      document.getElementById("saveApiKey").click();
+    }
+  });
 
   const handleSubmit = async () => {
     const userQuery = document.getElementById("userQuery").value;
@@ -263,6 +377,8 @@ window.addEventListener("load", async () => {
     resultsDiv.innerHTML = "";
     tabCountDiv.style.display = "none";
     actionsDiv.style.display = "none";
+    // Skip filter button in tab order when results are showing
+    submitButton.tabIndex = -1;
 
     try {
       const matchedUrls = await filterTabs(userQuery, allTabs);
@@ -274,6 +390,8 @@ window.addEventListener("load", async () => {
       currentMatchedUrls = [];
       currentMatchReasons = {};
       tabCountDiv.style.display = "block";
+      // Restore filter button in tab order
+      submitButton.tabIndex = 0;
     } finally {
       // Hide spinner, enable button
       spinner.classList.remove("active");
@@ -313,6 +431,28 @@ window.addEventListener("load", async () => {
 
   // Close All button handler
   document.getElementById("closeAllBtn").addEventListener("click", closeSelectedTabs);
+
+  // Close All button keyboard navigation
+  document.getElementById("closeAllBtn").addEventListener("keydown", (event) => {
+    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      event.preventDefault();
+      const resultsDiv = document.getElementById("results");
+      const scrollAmount = 50; // pixels to scroll
+      if (event.key === "ArrowUp") {
+        resultsDiv.scrollBy({ top: -scrollAmount, behavior: "smooth" });
+      } else {
+        resultsDiv.scrollBy({ top: scrollAmount, behavior: "smooth" });
+      }
+    }
+  });
+
+  // Auto-focus Close button when Tab is pressed from input with results
+  document.getElementById("userQuery").addEventListener("keydown", (event) => {
+    if (event.key === "Tab" && currentMatchedUrls.length > 0) {
+      event.preventDefault();
+      document.getElementById("closeAllBtn").focus();
+    }
+  });
 
   // Listen for checkbox changes
   document.getElementById("results").addEventListener("change", (event) => {

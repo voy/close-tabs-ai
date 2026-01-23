@@ -4,11 +4,21 @@
   "version": "1.0",
   "description": "Use natural language to filter and manage your open tabs",
   "permissions": [
-    "tabs"
+    "tabs",
+    "storage"
   ],
   "action": {
     "default_popup": "popup.html",
     "default_title": "Close Tabs AI"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+K",
+        "mac": "Command+Shift+K"
+      },
+      "description": "Open Close Tabs AI"
+    }
   },
   "icons": {
     "16": "icon16.png",
