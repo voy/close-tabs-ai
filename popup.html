@@ -106,8 +106,13 @@
                 user-select: none;
             }
 
-            .tab-item:hover {
+            .tab-item:hover, .tab-item.focused {
                 background: #e9ecef;
+            }
+
+            .tab-item.focused {
+                outline: 2px solid #3498db;
+                outline-offset: -2px;
             }
 
             .tab-item input[type="checkbox"] {

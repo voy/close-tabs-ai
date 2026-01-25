@@ -264,9 +264,13 @@ function displayResults(matchedUrls, showOnlyMatched = false) {
     actionsDiv.style.display = 'none';
   }
 
-  tabsToShow.forEach(tab => {
+  tabsToShow.forEach((tab, index) => {
     const tabItem = document.createElement("div");
     tabItem.className = 'tab-item';
+    // Focus first item in filtered mode
+    if (showOnlyMatched && index === 0) {
+      tabItem.classList.add("focused");
+    }
 
     // Only show checkbox when in filtered mode
     let checkbox = null;
@@ -649,16 +653,64 @@ window.addEventListener("load", async () => {
       }
     }
 
-    // Scroll results if in filtered mode and dropdown not active
-    if (!dropdownActive && isFiltered && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+    // Navigate results if in filtered mode and dropdown not active
+    if (!dropdownActive && isFiltered && (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === " " || event.key === "Delete" || event.key === "Backspace")) {
       event.preventDefault();
-      const scrollAmount = 50;
-      if (event.key === "ArrowUp") {
-        resultsDiv.scrollBy({ top: -scrollAmount, behavior: "smooth" });
-      } else {
-        resultsDiv.scrollBy({ top: scrollAmount, behavior: "smooth" });
+
+      const tabItems = Array.from(resultsDiv.querySelectorAll(".tab-item"));
+      if (tabItems.length === 0) return;
+
+      let focused = resultsDiv.querySelector(".tab-item.focused");
+      let focusedIndex = focused ? tabItems.indexOf(focused) : -1;
+
+      if (event.key === "ArrowDown") {
+        // Move focus down
+        if (focusedIndex < tabItems.length - 1) {
+          if (focused) focused.classList.remove("focused");
+          focusedIndex++;
+          tabItems[focusedIndex].classList.add("focused");
+          tabItems[focusedIndex].scrollIntoView({ block: "nearest", behavior: "smooth" });
+        }
+        return;
       }
-      return;
+
+      if (event.key === "ArrowUp") {
+        // Move focus up
+        if (focusedIndex > 0) {
+          if (focused) focused.classList.remove("focused");
+          focusedIndex--;
+          tabItems[focusedIndex].classList.add("focused");
+          tabItems[focusedIndex].scrollIntoView({ block: "nearest", behavior: "smooth" });
+        } else if (focusedIndex === -1 && tabItems.length > 0) {
+          // No focus yet, focus first item
+          tabItems[0].classList.add("focused");
+          tabItems[0].scrollIntoView({ block: "nearest", behavior: "smooth" });
+        }
+        return;
+      }
+
+      if (event.key === " ") {
+        // Toggle checkbox on focused item
+        if (focused) {
+          const checkbox = focused.querySelector('input[type="checkbox"]');
+          if (checkbox) {
+            checkbox.checked = !checkbox.checked;
+            updateCloseAllButton();
+          }
+        }
+        return;
+      }
+
+      if (event.key === "Delete" || event.key === "Backspace") {
+        // Close focused tab
+        if (focused) {
+          const closeBtn = focused.querySelector(".close-btn");
+          if (closeBtn) {
+            closeBtn.click();
+          }
+        }
+        return;
+      }
     }
 
     // Show dropdown on arrow down when input is empty and not in filtered mode
