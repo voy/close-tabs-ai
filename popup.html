@@ -232,7 +232,24 @@
                 color: #999;
                 padding: 4px 8px;
                 font-size: 16px;
+                font-weight: bold;
                 transition: color 0.2s;
+            }
+
+            #backBtn {
+                background: transparent;
+                color: #999;
+                padding: 4px 8px;
+                font-size: 16px;
+                font-weight: bold;
+                transition: color 0.2s;
+                border: none;
+                cursor: pointer;
+            }
+
+            #backBtn:hover {
+                color: #3498db;
+                background: #f8f9fa;
             }
 
             #settingsBtn:hover {
@@ -323,7 +340,11 @@
     </head>
     <body>
         <div id="settingsScreen" style="display: none;">
-            <h2>Setup Required</h2>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                <button id="backBtn" title="Back">←</button>
+                <h2 style="margin: 0; flex: 1; text-align: center;">Settings</h2>
+                <div style="width: 32px;"></div>
+            </div>
             <p style="margin-bottom: 12px; color: #666; font-size: 13px;">Enter your Gemini API key to get started. Get one at <a href="https://aistudio.google.com/apikey" target="_blank">Google AI Studio</a>.</p>
             <div class="input-container">
                 <input type="password" id="apiKeyInput" placeholder="Enter Gemini API key">
@@ -334,11 +355,11 @@
         <div id="mainScreen" style="display: none;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
                 <h2 style="margin: 0;">Close Tabs AI</h2>
-                <button id="settingsBtn" title="Settings">⚙️</button>
+                <button id="settingsBtn" title="Settings">⋯</button>
             </div>
             <div class="input-wrapper">
                 <div class="input-container">
-                    <input type="text" id="userQuery" placeholder="e.g., all news sites (↓ for presets)">
+                    <input type="text" id="userQuery" placeholder="e.g., all news sites (↓ for presets, Ctrl+S to save)">
                     <button id="submit">Filter</button>
                 </div>
                 <div id="presetsDropdown"></div>

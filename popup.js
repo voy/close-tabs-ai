@@ -369,7 +369,7 @@ function showPresetsDropdown() {
   if (presets.length > 0) {
     const header = document.createElement("div");
     header.className = "preset-section-header";
-    header.textContent = "Presets";
+    header.textContent = "Presets (Del to remove)";
     dropdown.appendChild(header);
 
     presets.forEach((preset, index) => {
@@ -424,6 +424,14 @@ function showPresetsDropdown() {
   }
 
   if (hasItems) {
+    // Add keyboard shortcuts hint at the bottom
+    const footer = document.createElement("div");
+    footer.className = "preset-section-header";
+    footer.style.borderTop = "1px solid #e0e0e0";
+    footer.style.borderBottom = "none";
+    footer.textContent = "Ctrl+S to save • ↑↓ to navigate • Enter to select";
+    dropdown.appendChild(footer);
+
     dropdown.classList.add("active");
     // Select first item
     const firstItem = dropdown.querySelector(".preset-item");
@@ -519,6 +527,11 @@ window.addEventListener("load", async () => {
     document.getElementById("apiKeyInput").value = API_KEY;
   });
 
+  // Back button handler
+  document.getElementById("backBtn").addEventListener("click", () => {
+    showMainScreen();
+  });
+
   // Save API key button handler
   document.getElementById("saveApiKey").addEventListener("click", async () => {
     const key = document.getElementById("apiKeyInput").value.trim();
@@ -586,16 +599,11 @@ window.addEventListener("load", async () => {
 
   const inputField = document.getElementById("userQuery");
 
-  inputField.addEventListener("keydown", (event) => {
+  inputField.addEventListener("keydown", async (event) => {
     const dropdown = document.getElementById("presetsDropdown");
     const dropdownActive = dropdown.classList.contains("active");
-
-    // Show dropdown on arrow down when input is empty
-    if (event.key === "ArrowDown" && !inputField.value.trim() && !dropdownActive) {
-      event.preventDefault();
-      showPresetsDropdown();
-      return;
-    }
+    const resultsDiv = document.getElementById("results");
+    const isFiltered = currentMatchedUrls.length > 0;
 
     // Navigate dropdown if active
     if (dropdownActive) {
@@ -619,6 +627,45 @@ window.addEventListener("load", async () => {
         hidePresetsDropdown();
         return;
       }
+      if (event.key === "Delete" || event.key === "Backspace") {
+        event.preventDefault();
+        const selected = document.querySelector(".preset-item.selected");
+        if (selected && selected.dataset.type === "preset") {
+          const query = selected.querySelector(".preset-text").textContent;
+          removePreset(query);
+          showPresetsDropdown();
+        }
+        return;
+      }
+      if ((event.ctrlKey || event.metaKey) && event.key === "s") {
+        event.preventDefault();
+        const selected = document.querySelector(".preset-item.selected");
+        if (selected && selected.dataset.type === "recent") {
+          const query = selected.querySelector(".preset-text").textContent;
+          await addPreset(query);
+          showPresetsDropdown();
+        }
+        return;
+      }
+    }
+
+    // Scroll results if in filtered mode and dropdown not active
+    if (!dropdownActive && isFiltered && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+      event.preventDefault();
+      const scrollAmount = 50;
+      if (event.key === "ArrowUp") {
+        resultsDiv.scrollBy({ top: -scrollAmount, behavior: "smooth" });
+      } else {
+        resultsDiv.scrollBy({ top: scrollAmount, behavior: "smooth" });
+      }
+      return;
+    }
+
+    // Show dropdown on arrow down when input is empty and not in filtered mode
+    if (event.key === "ArrowDown" && !inputField.value.trim() && !dropdownActive && !isFiltered) {
+      event.preventDefault();
+      showPresetsDropdown();
+      return;
     }
 
     // Save as preset with Ctrl/Cmd+S
