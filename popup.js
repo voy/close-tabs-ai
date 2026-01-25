@@ -4,6 +4,8 @@ let API_KEY = "";
 let allTabs = [];
 let currentMatchedUrls = [];
 let currentMatchReasons = {}; // Store reasons for each matched URL
+let presets = [];
+let recentSearches = [];
 
 // API Key management
 async function saveApiKey(key) {
@@ -42,14 +44,71 @@ async function loadApiKey() {
   });
 }
 
+// Preset and recent searches management
+async function loadPresets() {
+  return new Promise((resolve) => {
+    chrome.storage.local.get(['presets'], (result) => {
+      presets = result.presets || [];
+      resolve(presets);
+    });
+  });
+}
+
+async function savePresets() {
+  return new Promise((resolve) => {
+    chrome.storage.local.set({ presets }, resolve);
+  });
+}
+
+async function loadRecentSearches() {
+  return new Promise((resolve) => {
+    chrome.storage.local.get(['recentSearches'], (result) => {
+      recentSearches = result.recentSearches || [];
+      resolve(recentSearches);
+    });
+  });
+}
+
+async function saveRecentSearches() {
+  return new Promise((resolve) => {
+    chrome.storage.local.set({ recentSearches }, resolve);
+  });
+}
+
+async function addRecentSearch(query) {
+  // Remove if already exists
+  recentSearches = recentSearches.filter(s => s !== query);
+  // Add to beginning
+  recentSearches.unshift(query);
+  // Keep only last 5
+  recentSearches = recentSearches.slice(0, 5);
+  await saveRecentSearches();
+}
+
+async function addPreset(query) {
+  if (!presets.includes(query)) {
+    presets.push(query);
+    await savePresets();
+  }
+}
+
+async function removePreset(query) {
+  presets = presets.filter(p => p !== query);
+  await savePresets();
+}
+
 async function getAllTabs() {
   return new Promise((resolve) => {
     chrome.tabs.query({}, (tabs) => {
-      resolve(tabs.map(tab => ({
+      // Sort by lastAccessed (oldest first) to show neglected tabs at the top
+      const sortedTabs = tabs.sort((a, b) => a.lastAccessed - b.lastAccessed);
+
+      resolve(sortedTabs.map(tab => ({
         url: tab.url,
         title: tab.title,
         id: tab.id,
-        favIconUrl: tab.favIconUrl
+        favIconUrl: tab.favIconUrl,
+        lastAccessed: tab.lastAccessed
       })));
     });
   });
@@ -114,7 +173,7 @@ async function filterTabs(userQuery, tabs) {
     throw new Error("API key not configured");
   }
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent?key=${API_KEY}`;
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${API_KEY}`;
 
   const debugInstructions = DEBUG_MODE
     ? `- Return a JSON array of objects with "url" and "reason" fields
@@ -132,7 +191,15 @@ ${debugInstructions}
 - If the user says "first", return only the FIRST matching tab in the list
 - If the user says "last", return only the LAST matching tab in the list
 - If the user says "all", return ALL matching tabs
-- INVERSE MODE: If the user says "except", "keep", "everything but", "all but", or similar phrases, return ALL tabs EXCEPT the ones mentioned
+- COMMA-SEPARATED QUERIES: Treat commas as OR operators
+  - Example: "gmail, calendar" = return all tabs that match Gmail OR Google Calendar
+  - Example: "news, twitter, reddit" = return all tabs that are news sites OR Twitter OR Reddit
+- QUANTITY-BASED EXCEPTIONS: Support keeping a specific number of tabs
+  - Example: "all google services, except 1 maps tab" = return all Google tabs EXCEPT one Google Maps tab (keep the first matching Maps tab)
+  - Example: "all gmail tabs except 2" = return all Gmail tabs except 2 (keep the first 2 Gmail tabs)
+  - Example: "twitter tabs but keep 3" = return all Twitter tabs except 3 (keep the first 3 Twitter tabs)
+  - When a quantity is specified with "except" or "but keep", EXCLUDE the first N matching tabs from the exception category
+- INVERSE MODE: If the user says "except", "keep", "everything but", "all but", or similar phrases (without quantities), return ALL tabs EXCEPT the ones mentioned
   - Example: "close everything except Gmail" = return all tabs that are NOT Gmail
   - Example: "keep only YouTube" = return all tabs that are NOT YouTube
   - Example: "all but Twitter" = return all tabs that are NOT Twitter
@@ -292,6 +359,116 @@ function showMainScreen() {
   document.getElementById("userQuery").focus();
 }
 
+function showPresetsDropdown() {
+  const dropdown = document.getElementById("presetsDropdown");
+  dropdown.innerHTML = "";
+
+  let hasItems = false;
+
+  // Show presets first
+  if (presets.length > 0) {
+    const header = document.createElement("div");
+    header.className = "preset-section-header";
+    header.textContent = "Presets";
+    dropdown.appendChild(header);
+
+    presets.forEach((preset, index) => {
+      const item = document.createElement("div");
+      item.className = "preset-item";
+      item.dataset.index = index;
+      item.dataset.type = "preset";
+      item.innerHTML = `
+        <span class="preset-icon">⭐</span>
+        <span class="preset-text">${preset}</span>
+        <span class="preset-remove" title="Remove preset">×</span>
+      `;
+
+      const removeBtn = item.querySelector(".preset-remove");
+      removeBtn.onclick = async (e) => {
+        e.stopPropagation();
+        await removePreset(preset);
+        showPresetsDropdown();
+      };
+
+      item.onclick = (e) => {
+        if (!e.target.classList.contains("preset-remove")) {
+          selectDropdownItem(preset);
+        }
+      };
+
+      dropdown.appendChild(item);
+    });
+    hasItems = true;
+  }
+
+  // Show recent searches
+  if (recentSearches.length > 0) {
+    const header = document.createElement("div");
+    header.className = "preset-section-header";
+    header.textContent = "Recent";
+    dropdown.appendChild(header);
+
+    recentSearches.forEach((search, index) => {
+      const item = document.createElement("div");
+      item.className = "preset-item";
+      item.dataset.index = presets.length + index;
+      item.dataset.type = "recent";
+      item.innerHTML = `
+        <span class="preset-icon">🕐</span>
+        <span class="preset-text">${search}</span>
+      `;
+      item.onclick = () => selectDropdownItem(search);
+      dropdown.appendChild(item);
+    });
+    hasItems = true;
+  }
+
+  if (hasItems) {
+    dropdown.classList.add("active");
+    // Select first item
+    const firstItem = dropdown.querySelector(".preset-item");
+    if (firstItem) firstItem.classList.add("selected");
+  }
+}
+
+function hidePresetsDropdown() {
+  document.getElementById("presetsDropdown").classList.remove("active");
+}
+
+function selectDropdownItem(query) {
+  document.getElementById("userQuery").value = query;
+  hidePresetsDropdown();
+  document.getElementById("submit").click();
+}
+
+function navigateDropdown(direction) {
+  const dropdown = document.getElementById("presetsDropdown");
+  const items = dropdown.querySelectorAll(".preset-item");
+  if (items.length === 0) return;
+
+  const selected = dropdown.querySelector(".preset-item.selected");
+  let nextIndex = 0;
+
+  if (selected) {
+    const currentIndex = Array.from(items).indexOf(selected);
+    nextIndex = direction === "down"
+      ? (currentIndex + 1) % items.length
+      : (currentIndex - 1 + items.length) % items.length;
+    selected.classList.remove("selected");
+  }
+
+  items[nextIndex].classList.add("selected");
+  items[nextIndex].scrollIntoView({ block: "nearest" });
+}
+
+function selectCurrentDropdownItem() {
+  const selected = document.querySelector(".preset-item.selected");
+  if (selected) {
+    const query = selected.querySelector(".preset-text").textContent;
+    selectDropdownItem(query);
+  }
+}
+
 async function initializeApp() {
   // Get all open tabs
   allTabs = await getAllTabs();
@@ -323,6 +500,10 @@ window.addEventListener("load", async () => {
 
   // Load API key
   await loadApiKey();
+
+  // Load presets and recent searches
+  await loadPresets();
+  await loadRecentSearches();
 
   // Show appropriate screen
   if (!API_KEY) {
@@ -385,6 +566,8 @@ window.addEventListener("load", async () => {
       currentMatchedUrls = matchedUrls;
       displayResults(matchedUrls, true);
       tabCountDiv.style.display = "block";
+      // Add to recent searches
+      await addRecentSearch(userQuery);
     } catch (error) {
       resultsDiv.innerHTML = `<div style="color: red; padding: 10px;">Error: ${error.message}</div>`;
       currentMatchedUrls = [];
@@ -404,6 +587,52 @@ window.addEventListener("load", async () => {
   const inputField = document.getElementById("userQuery");
 
   inputField.addEventListener("keydown", (event) => {
+    const dropdown = document.getElementById("presetsDropdown");
+    const dropdownActive = dropdown.classList.contains("active");
+
+    // Show dropdown on arrow down when input is empty
+    if (event.key === "ArrowDown" && !inputField.value.trim() && !dropdownActive) {
+      event.preventDefault();
+      showPresetsDropdown();
+      return;
+    }
+
+    // Navigate dropdown if active
+    if (dropdownActive) {
+      if (event.key === "ArrowDown") {
+        event.preventDefault();
+        navigateDropdown("down");
+        return;
+      }
+      if (event.key === "ArrowUp") {
+        event.preventDefault();
+        navigateDropdown("up");
+        return;
+      }
+      if (event.key === "Enter") {
+        event.preventDefault();
+        selectCurrentDropdownItem();
+        return;
+      }
+      if (event.key === "Escape") {
+        event.preventDefault();
+        hidePresetsDropdown();
+        return;
+      }
+    }
+
+    // Save as preset with Ctrl/Cmd+S
+    if ((event.ctrlKey || event.metaKey) && event.key === "s") {
+      event.preventDefault();
+      const query = inputField.value.trim();
+      if (query) {
+        addPreset(query);
+        alert("Saved as preset!");
+      }
+      return;
+    }
+
+    // Normal escape behavior
     if (event.key === "Escape") {
       event.preventDefault();
       if (inputField.value.trim() || currentMatchedUrls.length > 0) {
@@ -413,6 +642,11 @@ window.addEventListener("load", async () => {
         // If input is empty and no results, close the popup
         window.close();
       }
+    }
+
+    // Hide dropdown when typing
+    if (dropdownActive && event.key.length === 1) {
+      hidePresetsDropdown();
     }
   });
 
@@ -458,6 +692,15 @@ window.addEventListener("load", async () => {
   document.getElementById("results").addEventListener("change", (event) => {
     if (event.target.type === "checkbox") {
       updateCloseAllButton();
+    }
+  });
+
+  // Close dropdown when clicking outside
+  document.addEventListener("click", (event) => {
+    const dropdown = document.getElementById("presetsDropdown");
+    const inputWrapper = document.querySelector(".input-wrapper");
+    if (dropdown.classList.contains("active") && !inputWrapper.contains(event.target)) {
+      hidePresetsDropdown();
     }
   });
 });

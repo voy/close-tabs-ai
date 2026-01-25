@@ -239,6 +239,86 @@
                 color: #3498db;
                 background: #f8f9fa;
             }
+
+            #presetsDropdown {
+                display: none;
+                position: absolute;
+                top: 100%;
+                left: 0;
+                right: 0;
+                background: white;
+                border: 2px solid #3498db;
+                border-radius: 4px;
+                margin-top: 4px;
+                max-height: 300px;
+                overflow-y: auto;
+                z-index: 1000;
+                box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            }
+
+            #presetsDropdown.active {
+                display: block;
+            }
+
+            .preset-item {
+                padding: 8px 12px;
+                cursor: pointer;
+                font-size: 13px;
+                color: #333;
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                border-bottom: 1px solid #f0f0f0;
+            }
+
+            .preset-item:last-child {
+                border-bottom: none;
+            }
+
+            .preset-item:hover, .preset-item.selected {
+                background: #e9ecef;
+            }
+
+            .preset-item .preset-icon {
+                font-size: 12px;
+                opacity: 0.6;
+            }
+
+            .preset-item .preset-text {
+                flex: 1;
+            }
+
+            .preset-item .preset-remove {
+                opacity: 0;
+                color: #dc3545;
+                font-size: 16px;
+                padding: 0 4px;
+                cursor: pointer;
+                transition: opacity 0.2s;
+            }
+
+            .preset-item:hover .preset-remove {
+                opacity: 1;
+            }
+
+            .preset-item .preset-remove:hover {
+                color: #c82333;
+            }
+
+            .preset-section-header {
+                padding: 6px 12px;
+                font-size: 11px;
+                font-weight: 600;
+                color: #999;
+                text-transform: uppercase;
+                letter-spacing: 0.5px;
+                background: #f8f9fa;
+                border-bottom: 1px solid #e0e0e0;
+            }
+
+            .input-wrapper {
+                position: relative;
+            }
         </style>
     </head>
     <body>
@@ -256,9 +336,12 @@
                 <h2 style="margin: 0;">Close Tabs AI</h2>
                 <button id="settingsBtn" title="Settings">⚙️</button>
             </div>
-            <div class="input-container">
-                <input type="text" id="userQuery" placeholder="e.g., all news sites, everything except Gmail">
-                <button id="submit">Filter</button>
+            <div class="input-wrapper">
+                <div class="input-container">
+                    <input type="text" id="userQuery" placeholder="e.g., all news sites (↓ for presets)">
+                    <button id="submit">Filter</button>
+                </div>
+                <div id="presetsDropdown"></div>
             </div>
             <div class="spinner" id="spinner"></div>
             <div class="tab-count" id="tabCount"></div>
